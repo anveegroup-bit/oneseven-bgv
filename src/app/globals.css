@@ -1,0 +1,125 @@
+@import "tailwindcss";
+
+/* Design tokens copied from the oneSEVEN website (assets/css/site.css). */
+@theme {
+  --color-navy: #060b15;   /* header / sidebar */
+  --color-bg: #0a1220;     /* page background */
+  --color-soft: #0e1828;   /* bands, table heads, hover */
+  --color-card: #0f1a2c;   /* cards and forms */
+  --color-line: #22314a;   /* borders and dividers */
+  --color-line-2: #2a3a55; /* input borders */
+  --color-hover: #34507f;  /* card hover border */
+  --color-ink: #e8edf5;    /* primary text */
+  --color-ink-2: #c9d2e0;  /* body text on cards */
+  --color-muted: #9aa7bc;  /* secondary text */
+  --color-muted-2: #7f8ca3;/* captions, placeholders */
+  --color-link: #82a8ff;   /* links, eyebrows */
+  --color-blue: #167f97;   /* primary buttons: BGV teal, as in the app video */
+  --color-blue-dk: #0f6478;
+  --color-focus: #3cc3d9;  /* focus rings, accents, charts */
+  --color-pay: #1f9bb4;    /* BGV accent */
+  --color-ok: #4fd1a5;
+  --color-bad: #ff9a8a;
+
+  /* Category colours used by the app icons */
+  --color-erp: #1d4ed8;
+  --color-finance: #0f7b5f;
+  --color-sales: #c2410c;
+  --color-legal: #6d28d9;
+  --color-hr: #0e7490;
+
+  --font-sans: "Outfit", system-ui, sans-serif;
+}
+
+:root { color-scheme: dark; }
+html, body { min-height: 100%; }
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-weight: 300;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4 { font-weight: 300; }
+strong, b { font-weight: 400; }
+::selection { background: rgb(60 195 217 / 0.35); }
+
+/* oneSEVEN wordmark in text, as on the website: lighter, larger "one" */
+.os { white-space: nowrap; font-weight: 400; text-transform: none; letter-spacing: 0; }
+.os .o { font-size: 1.36em; line-height: 0; letter-spacing: -0.01em; }
+
+/* ── Components (match the website) ───────────────────────────── */
+@utility card {
+  @apply rounded-[14px] border border-line bg-card;
+}
+@utility card-hover {
+  @apply transition hover:border-hover hover:shadow-[0_8px_28px_rgba(0,0,0,0.35)];
+}
+@utility eyebrow {
+  @apply text-sm font-normal uppercase tracking-[2px] text-link;
+}
+@utility input {
+  @apply min-h-[46px] w-full rounded-[10px] border border-line-2 bg-bg px-3.5 py-2.5 text-base text-ink placeholder:text-muted-2
+         focus:border-focus focus:outline-none focus:ring-[3px] focus:ring-focus/25;
+}
+@utility label {
+  @apply mb-1.5 block text-sm text-muted;
+}
+@utility btn {
+  @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-transparent px-5 py-2.5 text-base font-normal transition
+         focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-focus/50 disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-blue text-white hover:bg-blue-dk;
+}
+@utility btn-secondary {
+  @apply btn border-white/55 text-white hover:border-white;
+}
+@utility btn-light {
+  @apply btn bg-white text-bg hover:bg-ink;
+}
+@utility th {
+  @apply px-4 py-3 text-left text-xs font-normal uppercase tracking-[1.2px] text-muted;
+}
+@utility td {
+  @apply px-4 py-3.5 text-[15px] text-ink-2;
+}
+@utility link {
+  @apply text-link hover:text-[#b3c9ff];
+}
+
+/* Printing an invoice: only the paper sheet, on white. */
+@media print {
+  body { background: #fff !important; }
+  .no-print, #sidebar, [data-sidebar] { display: none !important; }
+  main { padding: 0 !important; }
+}
+
+/* Status chips (Paid / Pending / Scheduled …) */
+@utility chip {
+  @apply inline-flex items-center rounded-full border px-2.5 py-0.5 text-[13px] whitespace-nowrap;
+}
+@utility chip-ok {
+  @apply chip border-ok/35 bg-ok/12 text-ok;
+}
+@utility chip-wait {
+  @apply chip border-amber-300/35 bg-amber-400/10 text-amber-200;
+}
+@utility chip-muted {
+  @apply chip border-line-2 bg-soft text-muted;
+}
+@utility chip-bad {
+  @apply chip border-bad/35 bg-bad/10 text-bad;
+}
+/* Big tap targets used on the mobile screens */
+@utility tile {
+  @apply flex min-h-[92px] flex-col items-start justify-between gap-2 rounded-[14px] border border-line bg-card p-4 text-ink transition hover:border-pay/60 hover:bg-soft;
+}
+@utility choice {
+  @apply flex w-full cursor-pointer items-center gap-3 rounded-[12px] border border-line-2 bg-bg p-4 text-left transition hover:border-pay/60 has-[:checked]:border-pay has-[:checked]:bg-pay/10;
+}
+
+/* Data tables on data screens */
+@utility num {
+  @apply text-right tabular-nums;
+}

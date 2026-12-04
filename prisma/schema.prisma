@@ -1,0 +1,336 @@
+// oneSEVEN platform schema.
+// Every tenant-owned row carries organizationId; queries must always filter by it
+// (see src/lib/auth.ts -> requireSession()).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────────── Core ─────────────────────────────
+
+enum Role {
+  OWNER
+  ADMIN
+  MANAGER
+  AGENT
+  VIEWER
+}
+
+model Organization {
+  id            String         @id @default(cuid())
+  name          String
+  city          String?
+  gstin         String?
+  createdAt     DateTime       @default(now())
+  memberships   Membership[]
+  subscriptions Subscription[]
+  auditLogs     AuditLog[]
+  invites       Invite[]
+
+  // BGV
+  bgvSettings BgvSettings?
+  candidates  Candidate[]
+  batches     Batch[]
+}
+
+model User {
+  id           String       @id @default(cuid())
+  name         String
+  email        String       @unique
+  phone        String?
+  passwordHash String
+  createdAt    DateTime     @default(now())
+  memberships  Membership[]
+  sessions     Session[]
+
+  resets        PasswordReset[]
+  loginCodes    LoginCode[]
+}
+
+model Membership {
+  id             String       @id @default(cuid())
+  userId         String
+  organizationId String
+  role           Role         @default(AGENT)
+  createdAt      DateTime     @default(now())
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, organizationId])
+}
+
+model Session {
+  id             String   @id // sha256 of the cookie token
+  userId         String
+  organizationId String
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+enum Plan {
+  STARTER
+  PROFESSIONAL
+  ENTERPRISE
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  CANCELLED
+}
+
+model Subscription {
+  id             String             @id @default(cuid())
+  organizationId String
+  appKey         String // e.g. "capital", "my-school" (see src/lib/apps.ts)
+  plan           Plan               @default(STARTER)
+  status         SubscriptionStatus @default(TRIAL)
+  startedAt      DateTime           @default(now())
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, appKey])
+}
+
+model AuditLog {
+  id             String       @id @default(cuid())
+  organizationId String
+  userId         String?
+  action         String // e.g. "lead.create", "lead.stage"
+  entity         String
+  entityId       String?
+  detail         Json?
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+}
+
+// ─────────────────────── Email-based auth ───────────────────────
+
+model Invite {
+  id             String       @id @default(cuid())
+  organizationId String
+  email          String
+  name           String?
+  role           Role         @default(AGENT)
+  tokenHash      String       @unique
+  invitedById    String?
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, email])
+}
+
+model PasswordReset {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model LoginCode {
+  id        String    @id @default(cuid())
+  userId    String
+  codeHash  String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+/// Every email the platform sends. Doubles as the dev outbox when no SMTP server is configured.
+model OutboundEmail {
+  id        String   @id @default(cuid())
+  to        String
+  subject   String
+  text      String
+  status    String // sent | logged | failed
+  error     String?
+  createdAt DateTime @default(now())
+
+  @@index([to, createdAt])
+}
+
+// ─────────────────────────── Employee BGV ───────────────────────────
+// Candidates give consent on their phone (/c/<code>); checks then run against authorised sources through a
+// verification provider (src/lib/verify). Without a provider, checks that need a source are done by HR (MANUAL).
+
+enum Package {
+  INSTANT_ID // Aadhaar (DigiLocker), PAN, face match
+  STANDARD // + UAN employment, court records, education, address
+  COMPREHENSIVE // + driving licence, reference
+}
+
+enum CandidateStatus {
+  INVITED // consent link sent
+  CHECKING // consent given, checks running
+  COMPLETED // every check done
+  CANCELLED
+}
+
+enum Verdict {
+  CLEAR
+  REVIEW
+  RED_FLAG
+}
+
+enum Decision {
+  CLEARED
+  ON_HOLD
+  NOT_CLEARED
+}
+
+model BgvSettings {
+  organizationId String       @id
+  defaultPackage Package      @default(STANDARD)
+  webhookUrl     String?
+  webhookSecret  String?
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+/// A spreadsheet upload ("joiners_december.xlsx").
+model Batch {
+  id             String       @id @default(cuid())
+  organizationId String
+  fileName       String
+  package        Package
+  rows           Int // rows read
+  fixed          Int          @default(0) // mobiles repaired + duplicates merged
+  skipped        Json? // [{row, reason}]
+  linksSent      Int          @default(0)
+  seconds        Int          @default(0) // upload to checks started
+  createdById    String?
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  candidates     Candidate[]
+
+  @@index([organizationId, createdAt])
+}
+
+model Candidate {
+  id             String          @id @default(cuid())
+  organizationId String
+  batchId        String?
+  name           String
+  phone          String // 10-digit mobile
+  email          String?
+  role           String
+  joiningDate    DateTime?
+  package        Package
+  status         CandidateStatus @default(INVITED)
+  code           String          @unique // consent link /c/<code> (unguessable)
+  linkExpiresAt  DateTime
+  remindedAt     DateTime?
+  reminders      Int             @default(0)
+
+  // Shared by the candidate with consent
+  consentAt      DateTime?
+  consentIp      String?
+  consentAgent   String?
+  consentName    String? // typed signature
+  consentVersion String?
+  digilocker     Boolean         @default(false) // documents fetched from DigiLocker
+  pan            String?
+  aadhaarLast4   String? // never the full Aadhaar number
+  dlNumber       String?
+  uan            String?
+  dob            DateTime?
+  selfie         Bytes?
+  selfieType     String?
+  liveness       String? // PASSED | CAPTURED (no liveness provider) | FAILED
+  education      Json? // {degree, university, year}
+  address        Json? // {line, city, pincode, lat, lng}
+  reference      Json? // {name, phone, company, designation}
+
+  // Outcome
+  riskScore      Int?
+  verdict        Verdict?
+  summary        String?
+  summaryByAi    Boolean         @default(false)
+  completedAt    DateTime?
+  decision       Decision?
+  decisionNote   String?
+  decidedById    String?
+  decidedAt      DateTime?
+  demo           Boolean         @default(false)
+  createdById    String?
+  createdAt      DateTime        @default(now())
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  batch          Batch?          @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  checks         Check[]
+  employment     EmploymentRecord[]
+
+  @@index([organizationId, createdAt])
+  @@index([organizationId, status])
+  @@index([batchId])
+}
+
+enum CheckType {
+  AADHAAR
+  PAN
+  FACE_MATCH
+  DRIVING_LICENCE
+  UAN_EMPLOYMENT
+  COURT
+  EDUCATION
+  ADDRESS
+  REFERENCE
+}
+
+enum CheckStatus {
+  PENDING // waiting for the candidate's consent
+  RUNNING
+  DONE
+  MANUAL // needs HR to verify (no provider for this source)
+}
+
+model Check {
+  id           String      @id @default(cuid())
+  candidateId  String
+  type         CheckType
+  source       String
+  status       CheckStatus @default(PENDING)
+  result       Verdict?
+  summary      String? // "Verified", "97% match", "3 employers found"
+  detail       Json?
+  startedAt    DateTime?
+  completedAt  DateTime?
+  verifiedById String? // HR, for manual checks
+  evidence     String? // HR's note on how it was verified
+  demo         Boolean     @default(false)
+  createdAt    DateTime    @default(now())
+  candidate    Candidate   @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@unique([candidateId, type])
+  @@index([status])
+}
+
+/// Employment history: what the candidate declared (CV) and what EPFO (UAN) returned.
+model EmploymentRecord {
+  id          String    @id @default(cuid())
+  candidateId String
+  source      String // CV | EPFO
+  employer    String
+  fromMonth   String // "YYYY-MM"
+  toMonth     String? // null = current
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@index([candidateId])
+}

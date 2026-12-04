@@ -1,0 +1,38 @@
+# Render Blueprint for oneSEVEN Employee BGV (test server).
+# In Render: New → Blueprint → pick this GitHub repo → Apply.
+services:
+  - type: web
+    name: oneseven-bgv
+    runtime: node
+    region: singapore          # closest Render region to India
+    plan: starter
+    branch: main
+    buildCommand: npm ci && npx prisma generate && npm run build
+    startCommand: npm run start:prod
+    healthCheckPath: /api/health
+    autoDeploy: true           # every merge to main redeploys the test server
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: oneseven-bgv-db
+          property: connectionString
+      - key: SEED_DEMO          # loads the demo organisation once, on first start
+        value: "1"
+      - key: DEMO_MODE          # simulated check results, DigiLocker and liveness for the demo site; remove for a real business
+        value: "1"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      - key: SMTP_URL           # fill in later in the Render dashboard to send real email
+        sync: false
+      - key: MAIL_FROM
+        value: "oneSEVEN <no-reply@oneseventech.in>"
+
+databases:
+  - name: oneseven-bgv-db
+    region: singapore
+    plan: basic-256mb
+    databaseName: oneseven_bgv
+    user: oneseven
+    postgresMajorVersion: "16"

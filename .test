@@ -1,0 +1,50 @@
+
+> oneseven-platform@0.1.0 test:e2e
+> node tests/e2e.js && node tests/e2e-features.js
+
+PASS: signed-out user is sent to login
+PASS: wrong password shows an error
+PASS: demo user signs in
+PASS: Capital dashboard renders
+PASS: lead is created and detail opens
+PASS: business-loan document checklist has 7 items
+PASS: sanction needs an amount
+PASS: lead reaches Disbursed
+PASS: commission is 13,500 gross / 9,000 net
+PASS: note is added to activity
+PASS: document can be marked verified
+PASS: disbursed lead appears in payouts
+PASS: new organisation signs up with a Capital trial
+PASS: other organisation gets 404 on the first org's lead
+PASS: other organisation sees an empty lead list
+PASS: owner can open activity log
+PASS: no horizontal scroll on phone
+PASS: no browser errors
+PASS: a file that is not really a PDF is rejected
+PASS: PDF uploads and appears under PAN card
+PASS: PAN status moves on from Pending (now Received)
+PASS: owner can download the file
+PASS: upload is logged in activity
+PASS: another organisation gets 404 for the file
+PASS: signed-out request gets 404 for the file
+PASS: deleted file is gone
+PASS: invite shows as pending
+PASS: invitation email contains a link
+PASS: invite page names the organisation
+PASS: invite page pre-fills the name
+PASS: new member joins and is signed in
+PASS: invite link only works once
+PASS: agent cannot invite people
+PASS: unknown email gets the same message and no email is sent
+PASS: mismatched passwords are caught
+PASS: password reset signs the user in
+PASS: reset signs out the old session
+PASS: new password works
+PASS: reset link only works once
+PASS: code email is sent
+PASS: wrong code is rejected with tries left
+PASS: correct code signs in
+PASS: a used code cannot be reused
+PASS: profile password change checks the current password
+PASS: repeated wrong passwords are rate limited
+PASS: no browser errors
